@@ -105,7 +105,7 @@ module.exports = {
   publish: [
     {
       provider: 'github',
-      owner: 'qybaihe',
+      owner: 'santian2026',
       repo: 'botark',
       // CI creates the draft first and every platform job uploads into it,
       // then one final step publishes. No job ever creates the release, so

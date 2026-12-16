@@ -1,6 +1,6 @@
 {
   "name": "botark",
-  "version": "0.21.0",
+  "version": "0.21.1",
   "private": false,
   "description": "BotArk — all your personal AI agents in one native desktop workspace",
   "main": "./out/main/index.js",
@@ -67,10 +67,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/qybaihe/botark.git"
+    "url": "https://github.com/santian2026/botark.git"
   },
-  "homepage": "https://github.com/qybaihe/botark",
+  "homepage": "https://github.com/santian2026/botark",
   "bugs": {
-    "url": "https://github.com/qybaihe/botark/issues"
+    "url": "https://github.com/santian2026/botark/issues"
   }
 }

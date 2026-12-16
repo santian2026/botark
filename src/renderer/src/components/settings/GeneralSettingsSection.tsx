@@ -76,7 +76,8 @@ async function purgeCredentials() {
     antigravity: bridge?.antigravity,
     cue: bridge?.cue,
     'ds-bot': bridge?.dsBot,
-    orca: bridge?.orca
+    orca: bridge?.orca,
+    doubao: bridge?.doubao
   }
   const grokSessionIds = listGrokAuthAccountIds()
   for (const id of grokSessionIds) {

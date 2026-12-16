@@ -1,5 +1,6 @@
 import { DISPLAY_LOCALE_CHANNEL, isDisplayLocale } from '@shared/displayLocale'
 import { DISPATCH_MCP_CHANNEL } from '@shared/dispatchMcp'
+import { DIRECT_DISPATCH_CHANNELS, type DispatchExecuteResult } from '@shared/directDispatch'
 import type { GeminiEvent } from '@shared/gemini'
 import { SETTINGS_MENU_CHANNEL } from '@shared/settingsMenu'
 import { SLACK_CHANNEL, SLACK_INBOUND, type SlackInbound } from '@shared/slack'
@@ -15,6 +16,7 @@ import {
   GEMINI_CHANNELS,
   GROK_CHANNELS,
   HARK_CHANNELS,
+  DOUBAO_CHANNELS,
   HERMES_CHANNELS,
   ORCA_CHANNELS,
   MUSE_CHANNELS,
@@ -27,6 +29,7 @@ import {
   type DsBotMainEvent,
   type GrokMainEvent,
   type HarkMainEvent,
+  type DoubaoMainEvent,
   type HermesMainEvent,
   type OrcaMainEvent,
   type MuseMainEvent,
@@ -162,6 +165,19 @@ const bridge: BotHubBridge = {
       return () => ipcRenderer.removeListener(HARK_CHANNELS.event, handler)
     }
   },
+  doubao: {
+    openLogin: (request) => ipcRenderer.invoke(DOUBAO_CHANNELS.openLogin, request),
+    cancelLogin: (accountId) => ipcRenderer.invoke(DOUBAO_CHANNELS.cancelLogin, accountId),
+    authStatus: (accountId) => ipcRenderer.invoke(DOUBAO_CHANNELS.authStatus, accountId),
+    importCredentials: (request) => ipcRenderer.invoke(DOUBAO_CHANNELS.importCredentials, request),
+    clearAuth: (accountId) => ipcRenderer.invoke(DOUBAO_CHANNELS.clearAuth, accountId),
+    rpc: (request) => ipcRenderer.invoke(DOUBAO_CHANNELS.rpc, request),
+    onEvent: (listener) => {
+      const handler = (_event: unknown, payload: DoubaoMainEvent) => listener(payload)
+      ipcRenderer.on(DOUBAO_CHANNELS.event, handler)
+      return () => ipcRenderer.removeListener(DOUBAO_CHANNELS.event, handler)
+    }
+  },
   dot: {
     openLogin: (request) => ipcRenderer.invoke(DOT_CHANNELS.openLogin, request),
     cancelLogin: (accountId) => ipcRenderer.invoke(DOT_CHANNELS.cancelLogin, accountId),
@@ -280,6 +296,34 @@ const bridge: BotHubBridge = {
   },
   dispatchMcp: {
     request: (request) => ipcRenderer.invoke(DISPATCH_MCP_CHANNEL, request)
+  },
+  directDispatch: {
+    request: (request) => ipcRenderer.invoke(DIRECT_DISPATCH_CHANNELS.request, request),
+    pushInventory: (inventory) => ipcRenderer.send(DIRECT_DISPATCH_CHANNELS.pushInventory, inventory),
+    onExecute: (listener) => {
+      const handler = (_event: unknown, requestId: string, command: Parameters<typeof listener>[0]) => {
+        void (async () => {
+          let result: DispatchExecuteResult
+          try {
+            result = await listener(command)
+          } catch (error) {
+            result = {
+              status: 'error',
+              error: error instanceof Error ? error.message : String(error),
+              residualPossible: true
+            }
+          }
+          ipcRenderer.send(DIRECT_DISPATCH_CHANNELS.executeResult, requestId, result)
+        })()
+      }
+      ipcRenderer.on(DIRECT_DISPATCH_CHANNELS.execute, handler)
+      return () => ipcRenderer.removeListener(DIRECT_DISPATCH_CHANNELS.execute, handler)
+    },
+    onCancel: (listener) => {
+      const handler = (_event: unknown, taskId: string) => listener(taskId)
+      ipcRenderer.on(DIRECT_DISPATCH_CHANNELS.cancel, handler)
+      return () => ipcRenderer.removeListener(DIRECT_DISPATCH_CHANNELS.cancel, handler)
+    }
   },
   mobileSync: {
     getState: () => ipcRenderer.invoke(MOBILE_SYNC_CHANNELS.getState),

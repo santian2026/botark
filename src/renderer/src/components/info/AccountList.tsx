@@ -31,6 +31,7 @@ const LOGIN_CTA_LABEL: Record<PlatformId, string> = {
   'meta-muse': 'Sign in with Muse',
   grok: 'Sign in with Grok Bot',
   hark: 'Sign in with Hark',
+  doubao: 'Sign in with Doubao',
   dot: 'Sign in with ChatGPT Dot',
   gemini: 'Configure Gemini connection',
   hermes: 'Configure Hermes connection',
@@ -56,6 +57,7 @@ export function AccountList({ bot, accounts }: AccountListProps) {
   const openMuseLogin = useBotStore((s) => s.openMuseLogin)
   const openGrokLogin = useBotStore((s) => s.openGrokLogin)
   const openHarkLogin = useBotStore((s) => s.openHarkLogin)
+  const openDoubaoLogin = useBotStore((s) => s.openDoubaoLogin)
   const openDotLogin = useBotStore((s) => s.openDotLogin)
   const openAntigravityLogin = useBotStore((s) => s.openAntigravityLogin)
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -70,6 +72,8 @@ export function AccountList({ bot, accounts }: AccountListProps) {
         return void openGrokLogin(account.id)
       case 'hark':
         return void openHarkLogin(account.id)
+      case 'doubao':
+        return void openDoubaoLogin(account.id)
       case 'dot':
         return void openDotLogin(account.id)
       case 'gemini':

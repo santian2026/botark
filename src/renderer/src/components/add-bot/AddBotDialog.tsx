@@ -124,6 +124,9 @@ function AddBotFlow({ open, wizardId }: { open: boolean; wizardId: number }) {
     } else if (initialPlatform === 'cue') {
       autoStartedRef.current = true
       login.start('cue')
+    } else if (initialPlatform === 'doubao') {
+      autoStartedRef.current = true
+      login.start('doubao')
     } else if (initialPlatform === 'ds-bot') {
       autoStartedRef.current = true
       setDsBotConnectOpen(true)
@@ -779,6 +782,7 @@ function PlatformStep({
 
 const SYSTEM_LOGIN_URLS: Partial<Record<PlatformId, string>> = {
   hark: 'https://app.hark.com/login',
+  doubao: 'https://www.doubao.com/chat/',
   dot: 'https://chatgpt.com/dots',
   antigravity: 'https://antigravity.google.com/',
   'meta-muse': 'https://muse.ai/',
@@ -814,7 +818,7 @@ export function LoginWaiting({
   const [showRaw, setShowRaw] = useState(false)
   const [browserOpened, setBrowserOpened] = useState(false)
   const pasteAfterBrowserLogin =
-    platformId === 'hark' || platformId === 'dot' || platformId === 'cue' || platformId === 'antigravity'
+    platformId === 'hark' || platformId === 'doubao' || platformId === 'dot' || platformId === 'cue' || platformId === 'antigravity'
 
   useEffect(() => actionRef.current?.focus(), [])
 
@@ -896,6 +900,28 @@ export function LoginWaiting({
     setErr('')
     try {
       await importHarkCredentialsForAccount(getBridge()?.hark, accountId, rawInput)
+      onImported?.()
+    } catch (e) {
+      setErr(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const quickImportDoubaoRaw = async () => {
+    if (!accountId || !rawInput.trim() || !window.electron?.doubao?.importCredentials) return
+    setBusy(true)
+    setErr('')
+    try {
+      const st = await window.electron.doubao.importCredentials({
+        accountId,
+        rawInput: rawInput.trim()
+      })
+      if (!st.signedIn) {
+        setErr(desktopCopy("未检测到有效豆包会话，请检查 Cookie（需含 sessionid 或 d_ticket）", "No valid Doubao session found. Check the cookie (sessionid or d_ticket required)."))
+        return
+      }
+      setRawInput('')
       onImported?.()
     } catch (e) {
       setErr(errorMessage(e))
@@ -1084,6 +1110,28 @@ export function LoginWaiting({
             variant="primary"
             disabled={busy || !rawInput.trim()}
             onClick={() => void quickImportHarkRaw()}
+          >
+            {busy ? desktopCopy("正在验证会话…", "Verifying session…") : desktopCopy("导入凭据并继续", "Import credentials and continue")}
+          </Button>
+        </div>
+      )}
+
+      {platformId === 'doubao' && showRaw && (
+        <div className="flex w-full flex-col gap-1.5 text-left">
+          <textarea
+            value={rawInput}
+            onChange={(e) => setRawInput(e.target.value)}
+            placeholder={desktopCopy("粘贴豆包 Cookie（需含 sessionid 或 d_ticket，可整段 Cookie / JSON / cURL）…", "Paste a Doubao cookie header, JSON, or cURL (sessionid or d_ticket required)…")}
+            rows={3}
+            spellCheck={false}
+            autoComplete="off"
+            className="w-full rounded-lg border border-line bg-surface p-2 font-mono text-[11.5px] text-ink outline-none"
+          />
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={busy || !rawInput.trim()}
+            onClick={() => void quickImportDoubaoRaw()}
           >
             {busy ? desktopCopy("正在验证会话…", "Verifying session…") : desktopCopy("导入凭据并继续", "Import credentials and continue")}
           </Button>

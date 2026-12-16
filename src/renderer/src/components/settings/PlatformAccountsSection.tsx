@@ -49,6 +49,7 @@ export const PLATFORM_LABELS: Record<PlatformId, string> = {
   dot: 'ChatGPT Dot',
   grok: 'Grok Bot',
   hark: 'Hark Pro',
+  doubao: '豆包',
   gemini: 'Google Gemini',
   hermes: 'Hermes',
   antigravity: 'Antigravity',

@@ -152,6 +152,7 @@ export interface BotHubState {
     | 'orca-accounts'
     | 'mcp-hub'
     | 'dispatch-mcp'
+    | 'direct-dispatch'
     | 'mobile-sync'
     | 'proxy-pool'
   /** Active document/article opened in the right-side Split-Pane Document Canvas. */
@@ -207,6 +208,7 @@ export interface BotHubState {
       | 'orca-accounts'
       | 'mcp-hub'
       | 'dispatch-mcp'
+      | 'direct-dispatch'
       | 'mobile-sync'
       | 'proxy-pool'
   ) => void
@@ -282,6 +284,8 @@ export interface BotHubState {
   ) => Promise<number>
   /** Hark: open Hark login window (Google / Apple / Email OTP). */
   openHarkLogin: (accountId: string) => Promise<void>
+  /** Doubao: open doubao.com login window in the account partition. */
+  openDoubaoLogin: (accountId: string) => Promise<void>
   /** Dot: open ChatGPT Dot login window (chatgpt.com/dots). */
   openDotLogin: (accountId: string) => Promise<void>
   /** Antigravity: open Google Antigravity login window (antigravity.google.com). */
@@ -615,6 +619,7 @@ export const useBotStore = create<BotHubState>()(
             const platformBridge = platformId === 'grok' ? bridge?.grok
               : platformId === 'dot' ? bridge?.dot
               : platformId === 'hark' ? bridge?.hark
+              : platformId === 'doubao' ? bridge?.doubao
               : platformId === 'gemini' ? bridge?.gemini
               : platformId === 'hermes' ? bridge?.hermes
               : platformId === 'antigravity' ? bridge?.antigravity
@@ -2068,7 +2073,7 @@ export const useBotStore = create<BotHubState>()(
         const turn = changed ? clearedSession(state, bot) : undefined
         const accounts = turn?.accounts ?? state.accounts
         const account = accounts[accountId]
-        const resetSession = changed && (bot.platformId === 'gemini' || bot.platformId === 'hark' || bot.platformId === 'cue')
+        const resetSession = changed && (bot.platformId === 'gemini' || bot.platformId === 'hark' || bot.platformId === 'cue' || bot.platformId === 'doubao')
         return {
           ...turn,
           ...(resetSession ? { messages: { ...state.messages, [botId]: [] } } : {}),
@@ -2878,6 +2883,34 @@ export const useBotStore = create<BotHubState>()(
           statusDetail:
             status === 'offline'
               ? '在弹出的窗口完成 Hark 登录'
+              : status === 'error'
+                ? get().accounts[accountId]?.statusDetail
+                : undefined
+        })
+      } catch (error) {
+        patchAccount(accountId, { status: 'error', statusDetail: errorMessage(error) })
+      } finally {
+        patchAccount(accountId, { pending: false })
+      }
+    },
+
+    openDoubaoLogin: async (accountId) => {
+      const account = get().accounts[accountId]
+      const adapter = account && adapterRegistry.get(account.platformId)
+      if (!account || !adapter || account.pending) return
+      if (account.platformId !== 'doubao' || !adapter.openLogin) {
+        await get().connectAccount(accountId)
+        return
+      }
+      const bot = get().bots.find((b) => b.accountIds.includes(accountId))
+      patchAccount(accountId, { pending: true, statusDetail: '在弹出的窗口完成豆包登录…' })
+      try {
+        const status = await adapter.openLogin(accountId, bot?.id)
+        patchAccount(accountId, {
+          status,
+          statusDetail:
+            status === 'offline'
+              ? '在弹出的窗口完成豆包登录'
               : status === 'error'
                 ? get().accounts[accountId]?.statusDetail
                 : undefined

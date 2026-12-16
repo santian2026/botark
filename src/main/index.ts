@@ -4,6 +4,7 @@ import { registerSlackIpc, stopSlack } from './slack/slackIpc'
 import { registerWorkspaceIpc, stopWorkspaces } from './mcp/hub'
 import { registerWorkspacePortalIpc, stopWorkspacePortals } from './mcp/workspacePortal'
 import { registerDispatchMcpIpc, stopDispatchConnector } from './mcp/dispatchIpc'
+import { registerDirectDispatchIpc, stopDirectDispatch } from './dispatch/dispatchIpc'
 import { join } from 'node:path'
 import { app, autoUpdater, BrowserWindow, ipcMain, Menu, shell } from 'electron'
 import { SETTINGS_MENU_CHANNEL } from '@shared/settingsMenu'
@@ -14,6 +15,7 @@ import { registerUpdaterIpc, startAutoUpdater } from './updater'
 import { registerGrokIpc } from './grok/grokIpc'
 import { stopGrokAccountWatch } from './grok/grokWatchManager'
 import { registerHarkIpc } from './hark/harkIpc'
+import { registerDoubaoIpc } from './doubao/doubaoIpc'
 import { cancelHarkWatch } from './hark/harkClient'
 import { registerDotIpc } from './dot/dotIpc'
 import { closeCelsiusWatcher } from './dot/dotClient'
@@ -279,6 +281,7 @@ app.on('before-quit', (event) => {
     stopWorkspaces(),
     stopWorkspacePortals(),
     stopDispatchConnector(),
+    Promise.resolve(stopDirectDispatch()),
     stopMobileSyncServer(),
     closeAllLocalProxyBridges()
   ])
@@ -302,6 +305,7 @@ app.whenReady().then(async () => {
   registerUpdaterIpc()
   registerGrokIpc()
   registerHarkIpc()
+  registerDoubaoIpc()
   registerDotIpc()
   registerHermesIpc()
   registerAntigravityIpc()
@@ -314,6 +318,7 @@ app.whenReady().then(async () => {
   registerWorkspaceIpc(() => mainWindow)
   registerWorkspacePortalIpc(() => mainWindow)
   registerDispatchMcpIpc(() => mainWindow)
+  registerDirectDispatchIpc(() => mainWindow)
   registerSlackIpc(() => mainWindow)
   registerDisplayIpc()
   mainWindow = createMainWindow()

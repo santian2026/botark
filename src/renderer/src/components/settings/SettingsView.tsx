@@ -16,6 +16,7 @@ import { platformIcon } from '@/lib/platformIcons'
 import { useBotStore, type BotHubState } from '@/store/botStore'
 import type { BotAccount } from '@/types'
 import { DispatchMcpSettingsPanel } from './DispatchMcpSettingsPanel'
+import { DirectDispatchSettingsPanel } from './DirectDispatchSettingsPanel'
 import { GeneralSettingsSection } from './GeneralSettingsSection'
 import { McpSettingsSection } from './McpSettingsSection'
 import { OverviewSection } from './OverviewSection'
@@ -131,6 +132,7 @@ export function SettingsView() {
     },
     { id: 'mcp-hub', label: tr('MCP & Workspace'), icon: Server },
     { id: 'dispatch-mcp', label: tr('Dot MCP Connector'), icon: Cable },
+    { id: 'direct-dispatch', label: '三天直调派活', icon: Cable },
     { id: 'mobile-sync', label: tr('Mobile Sync'), icon: Smartphone },
     { id: 'proxy-pool', label: tr('Proxy pool'), icon: Server, count: proxyPool.pool.length },
     { id: 'general', label: tr('General & Security'), icon: Settings }
@@ -239,6 +241,7 @@ export function SettingsView() {
             {settingsTab === 'ds-bot-accounts' && <DsBotAccountsSettingsPanel />}
             {settingsTab === 'orca-accounts' && <OrcaAccountsSettingsPanel />}
             {settingsTab === 'dispatch-mcp' && <DispatchMcpSettingsPanel />}
+            {settingsTab === 'direct-dispatch' && <DirectDispatchSettingsPanel />}
             {settingsTab === 'mobile-sync' && <MobileSyncSettingsPanel />}
             <ProxyPoolSection
               active={settingsTab === 'proxy-pool'}

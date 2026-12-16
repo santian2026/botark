@@ -40,6 +40,7 @@ const PLATFORM_LOGIN_LABELS: Record<PlatformId, string> = {
   'meta-muse': '使用 Muse 登录',
   grok: '使用 Grok Bot 登录',
   hark: '使用 Hark 登录',
+  doubao: '使用豆包登录',
   dot: '使用 ChatGPT Dot 登录',
   gemini: '配置 Gemini 连接',
   hermes: '配置 Hermes 连接',
@@ -119,6 +120,7 @@ export function ChatArea() {
   const openMuseLogin = useBotStore((s) => s.openMuseLogin)
   const openGrokLogin = useBotStore((s) => s.openGrokLogin)
   const openHarkLogin = useBotStore((s) => s.openHarkLogin)
+  const openDoubaoLogin = useBotStore((s) => s.openDoubaoLogin)
   const openDotLogin = useBotStore((s) => s.openDotLogin)
   const openAntigravityLogin = useBotStore((s) => s.openAntigravityLogin)
   const openCueLogin = useBotStore((s) => s.openCueLogin)
@@ -151,6 +153,7 @@ export function ChatArea() {
   const onMuseLogin = useCallback((accountId: string) => void openMuseLogin(accountId), [openMuseLogin])
   const onGrokLogin = useCallback((accountId: string) => void openGrokLogin(accountId), [openGrokLogin])
   const onHarkLogin = useCallback((accountId: string) => void openHarkLogin(accountId), [openHarkLogin])
+  const onDoubaoLogin = useCallback((accountId: string) => void openDoubaoLogin(accountId), [openDoubaoLogin])
   const onDotLogin = useCallback((accountId: string) => void openDotLogin(accountId), [openDotLogin])
   const onAntigravityLogin = useCallback(
     (accountId: string) => void openAntigravityLogin(accountId),
@@ -190,6 +193,8 @@ export function ChatArea() {
         return onGrokLogin(activeAccount.id)
       case 'hark':
         return onHarkLogin(activeAccount.id)
+      case 'doubao':
+        return onDoubaoLogin(activeAccount.id)
       case 'dot':
         return onDotLogin(activeAccount.id)
       case 'gemini':
@@ -283,6 +288,7 @@ export function ChatArea() {
               onMuseLogin={onMuseLogin}
               onGrokLogin={onGrokLogin}
               onHarkLogin={onHarkLogin}
+              onDoubaoLogin={onDoubaoLogin}
               onDotLogin={onDotLogin}
               onAntigravityLogin={onAntigravityLogin}
               onCueLogin={onCueLogin}

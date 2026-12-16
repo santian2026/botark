@@ -85,6 +85,15 @@ export const PLATFORMS: readonly PlatformDescriptor[] = [
     homeUrl: 'http://127.0.0.1:8797/mcp'
   },
   {
+    id: 'doubao',
+    name: '豆包',
+    description: '字节跳动 AI 助手 · 网页登录、流式对话与图片/视频生成',
+    availability: 'available',
+    monogram: '豆',
+    homeUrl: 'https://www.doubao.com/chat/',
+    loginUrl: 'https://www.doubao.com/chat/'
+  },
+  {
     id: 'orca',
     name: 'Orca',
     description: 'Orca bots via the local orca CLI · chat with bots on this or a paired host',

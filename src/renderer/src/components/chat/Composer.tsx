@@ -23,6 +23,7 @@ interface ComposerProps {
   onMuseLogin?: (accountId: string) => void
   onGrokLogin?: (accountId: string) => void
   onHarkLogin?: (accountId: string) => void
+  onDoubaoLogin?: (accountId: string) => void
   onDotLogin?: (accountId: string) => void
   onAntigravityLogin?: (accountId: string) => void
   onCueLogin?: (accountId: string) => void
@@ -38,6 +39,7 @@ function ConnectionNotice({
   onMuseLogin,
   onGrokLogin,
   onHarkLogin,
+  onDoubaoLogin,
   onDotLogin,
   onAntigravityLogin,
   onCueLogin
@@ -47,6 +49,7 @@ function ConnectionNotice({
   onMuseLogin?: () => void
   onGrokLogin?: () => void
   onHarkLogin?: () => void
+  onDoubaoLogin?: () => void
   onDotLogin?: () => void
   onAntigravityLogin?: () => void
   onCueLogin?: () => void
@@ -56,6 +59,7 @@ function ConnectionNotice({
   const isMuse = account.platformId === 'meta-muse'
   const isGrok = account.platformId === 'grok'
   const isHark = account.platformId === 'hark'
+  const isDoubao = account.platformId === 'doubao'
   const isDot = account.platformId === 'dot'
   const isHermes = account.platformId === 'hermes'
   const isAntigravity = account.platformId === 'antigravity'
@@ -69,7 +73,7 @@ function ConnectionNotice({
       )}
       role="status"
     >
-      {isMuse || isHark || isDot || isAntigravity || isCue ? (
+      {isMuse || isHark || isDoubao || isDot || isAntigravity || isCue ? (
         <LogIn className="size-4 shrink-0 text-accent-600" aria-hidden />
       ) : (
         <PlugZap className="size-4 shrink-0 text-ink-muted" aria-hidden />
@@ -83,6 +87,8 @@ function ConnectionNotice({
               ? desktopCopy("登录 Grok Bot 后即可发消息", "Sign in to Grok Bot to send messages.")
               : isHark
                 ? desktopCopy("登录 Hark 后即可发消息", "Sign in to Hark to send messages.")
+                : isDoubao
+                  ? desktopCopy("登录豆包后即可发消息", "Sign in to Doubao to send messages.")
                 : isDot
                   ? desktopCopy("登录 ChatGPT Dot 或在右侧导入 AT / RT 后即可发消息", "Sign in to ChatGPT Dot or import credentials to send messages.")
                   : account.platformId === 'gemini' ? t('Connect a Gemini API key to send messages')
@@ -113,6 +119,14 @@ function ConnectionNotice({
           <Button size="sm" variant="primary" onClick={onHarkLogin} disabled={account.pending}>
             {account.pending && <Loader2 className="animate-spin" aria-hidden />}
             {account.pending ? (account.statusDetail ?? desktopCopy("处理中…", "Processing…")) : desktopCopy("使用 Hark 登录", "Sign in to Hark")}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={onConnect} disabled={account.pending}>{desktopCopy("刷新会话", "Refresh Session")}</Button>
+        </>
+      ) : isDoubao && onDoubaoLogin && !isError ? (
+        <>
+          <Button size="sm" variant="primary" onClick={onDoubaoLogin} disabled={account.pending}>
+            {account.pending && <Loader2 className="animate-spin" aria-hidden />}
+            {account.pending ? (account.statusDetail ?? desktopCopy("处理中…", "Processing…")) : desktopCopy("使用豆包登录", "Sign in to Doubao")}
           </Button>
           <Button size="sm" variant="ghost" onClick={onConnect} disabled={account.pending}>{desktopCopy("刷新会话", "Refresh Session")}</Button>
         </>
@@ -158,7 +172,7 @@ function ConnectionNotice({
   )
 }
 
-export function Composer({ bot, account, typing = false, onSend, onCancel, onConnect, onMuseLogin, onGrokLogin, onHarkLogin, onDotLogin, onAntigravityLogin, onCueLogin, hideNotice = false }: ComposerProps) {
+export function Composer({ bot, account, typing = false, onSend, onCancel, onConnect, onMuseLogin, onGrokLogin, onHarkLogin, onDoubaoLogin, onDotLogin, onAntigravityLogin, onCueLogin, hideNotice = false }: ComposerProps) {
   useDesktopLocale()
   const [text, setText] = useState('')
   const [attachments, setAttachments] = useState<DraftAttachment[]>([])
@@ -235,6 +249,7 @@ export function Composer({ bot, account, typing = false, onSend, onCancel, onCon
             onMuseLogin={onMuseLogin ? () => onMuseLogin(account.id) : undefined}
             onGrokLogin={onGrokLogin ? () => onGrokLogin(account.id) : undefined}
             onHarkLogin={onHarkLogin ? () => onHarkLogin(account.id) : undefined}
+            onDoubaoLogin={onDoubaoLogin ? () => onDoubaoLogin(account.id) : undefined}
             onDotLogin={onDotLogin ? () => onDotLogin(account.id) : undefined}
             onAntigravityLogin={onAntigravityLogin ? () => onAntigravityLogin(account.id) : undefined}
             onCueLogin={onCueLogin ? () => onCueLogin(account.id) : undefined}

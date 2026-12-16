@@ -1022,6 +1022,80 @@ export type HarkRpcResponse =
   | { ok: false; status: number; code?: string; message: string; body?: string }
 
 
+export const DOUBAO_CHANNELS = {
+  openLogin: 'bothub:doubao:open-login',
+  cancelLogin: 'bothub:doubao:cancel-login',
+  authStatus: 'bothub:doubao:auth-status',
+  importCredentials: 'bothub:doubao:import-credentials',
+  clearAuth: 'bothub:doubao:clear-auth',
+  rpc: 'bothub:doubao:rpc',
+  event: 'bothub:doubao:event'
+} as const
+
+export type DoubaoMainEvent =
+  | {
+      type: 'login'
+      accountId: string
+      signedIn: true
+      handle?: string
+      displayName?: string
+      avatarUrl?: string
+    }
+  | {
+      type: 'login'
+      accountId: string
+      signedIn: false
+      windowClosed?: boolean
+    }
+  | {
+      type: 'stream'
+      accountId: string
+      conversationId?: string
+      sessionId?: string
+      messageId: string
+      text: string
+      done: boolean
+      media?: MuseMediaPartView[]
+    }
+
+export interface DoubaoOpenLoginRequest {
+  accountId: string
+}
+
+export interface DoubaoImportCredentialsRequest {
+  accountId: string
+  rawInput: string
+}
+
+export interface DoubaoAuthStatus {
+  accountId: string
+  signedIn: boolean
+  handle?: string
+  displayName?: string
+  avatarUrl?: string
+  hasProxy?: boolean
+  /** Probe was rate-limited / unreachable; not proof of sign-out. */
+  inconclusive?: boolean
+}
+
+export type DoubaoRpcRequest =
+  | { accountId: string; op: 'authStatus' }
+  | {
+      accountId: string
+      op: 'sendMessage'
+      /** BotArk conversation (bot) id, echoed back on stream events. */
+      conversationId: string
+      /** Platform conversation id from a previous turn, when known. */
+      sessionId?: string
+      text: string
+      requestId?: string
+    }
+  | { accountId: string; op: 'cancelRequest'; requestId: string }
+
+export type DoubaoRpcResponse =
+  | { ok: true; data: unknown }
+  | { ok: false; status: number; code?: string; message: string; body?: string }
+
 export const DOT_CHANNELS = {
   openLogin: 'bothub:dot:open-login',
   cancelLogin: 'bothub:dot:cancel-login',
@@ -1520,7 +1594,7 @@ export interface SecurityStoreAudit {
 
 export interface SecurityAccountAudit {
   accountId: string
-  platformId?: 'meta-muse' | 'grok' | 'hark' | 'dot' | 'hermes' | 'antigravity' | 'cue' | 'ds-bot' | 'gemini' | 'orca'
+  platformId?: 'meta-muse' | 'grok' | 'hark' | 'dot' | 'hermes' | 'antigravity' | 'cue' | 'ds-bot' | 'gemini' | 'orca' | 'doubao'
   partition: string
   transportProtocol: string
   credentialIsolation: string
@@ -1547,7 +1621,7 @@ export interface SecurityVaultStatus {
 
 export interface VaultStatusRequest {
   accountId?: string
-  platformId?: 'meta-muse' | 'grok' | 'hark' | 'dot' | 'hermes' | 'antigravity' | 'cue' | 'ds-bot' | 'gemini' | 'orca'
+  platformId?: 'meta-muse' | 'grok' | 'hark' | 'dot' | 'hermes' | 'antigravity' | 'cue' | 'ds-bot' | 'gemini' | 'orca' | 'doubao'
 }
 
 export const CUE_CHANNELS = {

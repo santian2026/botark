@@ -196,7 +196,8 @@ const MOBILE_PLATFORM_IDS = new Set<string>([
   'hermes',
   'antigravity',
   'cue',
-  'ds-bot'
+  'ds-bot',
+  'doubao'
 ])
 
 function toMobilePlatformId(platformId: PlatformId): MobilePlatformId | undefined {

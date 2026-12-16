@@ -1,6 +1,6 @@
 import { PinnedRoomsList, RoomList } from '@/rooms/RoomSidebarList'
 import { type KeyboardEvent } from 'react'
-import { Plus, Search, Settings } from 'lucide-react'
+import { Plus, RefreshCw, ScrollText, Search, Settings } from 'lucide-react'
 import { hasSeenOnboarding } from '@/components/onboarding/onboardingState'
 import {
   ArkDrawerToggleSvg,
@@ -10,7 +10,7 @@ import {
 import { GrokBotMark } from '@/components/ui/GrokBotMark'
 import { IconButton } from '@/components/ui/IconButton'
 import { t, useT } from '@/lib/i18n'
-import { runtimePlatform } from '@/lib/bridge'
+import { getBridge, runtimePlatform } from '@/lib/bridge'
 import { cn } from '@/lib/cn'
 import { shortcutLabel } from '@/lib/shortcuts'
 import { useBotStore } from '@/store/botStore'
@@ -111,6 +111,21 @@ export function Sidebar({ onAddBot }: SidebarProps) {
           </span>
           <IconButton
             round
+            label="检查更新"
+            onClick={() => void getBridge()?.updates.check()}
+          >
+            <RefreshCw />
+          </IconButton>
+          <IconButton
+            round
+            active={settingsOpen}
+            label="报错记录"
+            onClick={() => setSettingsOpen(true, 'direct-dispatch')}
+          >
+            <ScrollText />
+          </IconButton>
+          <IconButton
+            round
             active={settingsOpen}
             label={tr("Settings & accounts")}
             onClick={() => setSettingsOpen(!settingsOpen)}
@@ -143,6 +158,16 @@ export function Sidebar({ onAddBot }: SidebarProps) {
           </IconButton>
           <IconButton round label={t('New bot')} shortcut={shortcutLabel('N')} onClick={onAddBot}>
             <Plus />
+          </IconButton>
+          <IconButton round label="检查更新" onClick={() => void getBridge()?.updates.check()}>
+            <RefreshCw />
+          </IconButton>
+          <IconButton
+            round
+            label="报错记录"
+            onClick={() => setSettingsOpen(true, 'direct-dispatch')}
+          >
+            <ScrollText />
           </IconButton>
         </div>
       </header>

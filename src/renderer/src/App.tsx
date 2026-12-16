@@ -12,6 +12,7 @@ import { useRooms } from '@/rooms/roomStore'
 import { applySlackConnection } from '@/rooms/slackRooms'
 import { startAdapterBridge } from '@/services/adapterBridge'
 import { startMobileSyncBridge } from '@/services/mobileSyncBridge'
+import { startDirectDispatchBridge } from '@/services/directDispatchBridge'
 import { useBotStore } from '@/store/botStore'
 import { startPrefsSync, usePrefsStore } from '@/store/prefsStore'
 import { usePromptStore } from '@/store/promptStore'
@@ -66,6 +67,7 @@ export default function App() {
   useEffect(() => {
     const stop = startAdapterBridge()
     const stopMobileSync = startMobileSyncBridge()
+    const stopDirectDispatch = startDirectDispatchBridge()
     // After reload the zustand status may still say online, but adapters have
     // no live session — reconnect Muse/Grok/Hark so send does not fail.
     const { accounts, connectAccount, addBot, removeAccountFromBot } = useBotStore.getState()
@@ -74,6 +76,7 @@ export default function App() {
         account.platformId === 'meta-muse' ||
         account.platformId === 'grok' ||
         account.platformId === 'hark' ||
+        account.platformId === 'doubao' ||
         account.platformId === 'dot' ||
         account.platformId === 'gemini' ||
         account.platformId === 'hermes' ||
@@ -167,6 +170,7 @@ export default function App() {
         .catch(() => undefined)
     }
     return () => {
+      stopDirectDispatch()
       stopMobileSync()
       stop()
     }

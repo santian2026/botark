@@ -53,7 +53,7 @@ const AUDITED_STORES: ReadonlyArray<{ id: string; label: string; fileName: strin
 ]
 
 const PLATFORM_SECURITY_SPECS: Record<
-  'meta-muse' | 'grok' | 'hark' | 'dot' | 'hermes' | 'antigravity' | 'cue' | 'ds-bot' | 'gemini' | 'orca',
+  'meta-muse' | 'grok' | 'hark' | 'dot' | 'hermes' | 'antigravity' | 'cue' | 'ds-bot' | 'gemini' | 'orca' | 'doubao',
   { transportProtocol: string; credentialIsolation: string }
 > = {
   'meta-muse': {
@@ -91,6 +91,10 @@ const PLATFORM_SECURITY_SPECS: Record<
   'ds-bot': {
     transportProtocol: 'DS Bot Native Channel SSE / Noise_IK 端到端加密中继 / MCP Streamable HTTP',
     credentialIsolation: '系统钥匙串 SafeStorage 加密存储令牌、Cookie 与 X25519 私钥（渲染层零暴露）'
+  },
+  doubao: {
+    transportProtocol: 'HTTPS Web SSE（doubao.com chat/completion · 分区级代理守卫）',
+    credentialIsolation: '独立 persist 分区 HttpOnly 会话 Cookie 隔离（主进程代发请求，渲染层零 Cookie 接触）'
   },
   orca: {
     transportProtocol: '本机 orca CLI（JSON）连接 Orca 运行时 / 配对主机',

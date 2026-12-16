@@ -1,4 +1,5 @@
 import type { DispatchMcpBridge } from './dispatchMcp'
+import type { DirectDispatchBridge } from './directDispatch'
 import type { SlackBridge } from './slack'
 import type { WorkspaceBridge } from './workspace'
 import type { PortalBridge } from './workspacePortal'
@@ -39,6 +40,12 @@ import type {
   HarkAuthStatus,
   HarkRpcRequest,
   HarkRpcResponse,
+  DoubaoMainEvent,
+  DoubaoOpenLoginRequest,
+  DoubaoImportCredentialsRequest,
+  DoubaoAuthStatus,
+  DoubaoRpcRequest,
+  DoubaoRpcResponse,
   DotMainEvent,
   DotOpenLoginRequest,
   DotAuthStatus,
@@ -224,6 +231,16 @@ export interface HarkBridge {
   onEvent(listener: (event: HarkMainEvent) => void): () => void
 }
 
+export interface DoubaoBridge {
+  openLogin(request: DoubaoOpenLoginRequest): Promise<DoubaoAuthStatus>
+  cancelLogin(accountId: string): Promise<DoubaoAuthStatus>
+  authStatus(accountId: string): Promise<DoubaoAuthStatus>
+  importCredentials(request: DoubaoImportCredentialsRequest): Promise<DoubaoAuthStatus>
+  clearAuth(accountId: string): Promise<DoubaoAuthStatus>
+  rpc(request: DoubaoRpcRequest): Promise<DoubaoRpcResponse>
+  onEvent(listener: (event: DoubaoMainEvent) => void): () => void
+}
+
 export interface DotBridge {
   openLogin(request: DotOpenLoginRequest): Promise<DotAuthStatus>
   cancelLogin(accountId: string): Promise<DotAuthStatus>
@@ -332,6 +349,7 @@ export interface BotHubBridge {
   readonly updates: UpdateBridge
   readonly grok: GrokBridge
   readonly hark: HarkBridge
+  readonly doubao?: DoubaoBridge
   readonly dot: DotBridge
   readonly hermes: HermesBridge
   readonly antigravity: AntigravityBridge
@@ -343,5 +361,6 @@ export interface BotHubBridge {
   readonly workspace?: WorkspaceBridge
   readonly workspacePortal?: PortalBridge
   readonly dispatchMcp?: DispatchMcpBridge
+  readonly directDispatch?: DirectDispatchBridge
   readonly vault?: VaultBridge
 }

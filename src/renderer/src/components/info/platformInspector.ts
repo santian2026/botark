@@ -61,6 +61,14 @@ export const PLATFORM_INSPECTORS: Record<PlatformId, PlatformInspectorSpec> = {
       { id: 'members', label: 'Devices' }
     ]
   },
+  doubao: {
+    platformId: 'doubao',
+    displayName: '豆包',
+    protocolLabel: 'Web SSE · Chat Completion',
+    supportsWebSession: true,
+    supportsQuickNewConversation: false,
+    tabs: [{ id: 'overview', label: 'Overview' }]
+  },
   dot: {
     platformId: 'dot',
     displayName: 'Dot',
