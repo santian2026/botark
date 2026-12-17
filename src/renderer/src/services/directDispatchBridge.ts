@@ -23,7 +23,7 @@ import {
 const SINGLE_DEADLINE_MS = 1_050_000
 const GROUP_DEADLINE_MS = 780_000
 const POLL_MS = 500
-const QUIET_SETTLE_MS = 1_500
+const QUIET_SETTLE_MS = 3_000
 
 interface ActiveTask {
   cancelled: boolean
@@ -89,14 +89,10 @@ async function executeAccount(
   }
   const baseline = new Set((useBotStore.getState().messages[bot.id] ?? []).map((m) => m.id))
   const deadline = Date.now() + SINGLE_DEADLINE_MS
-  let sendSettled = false
   const sendPromise = useBotStore
     .getState()
     .sendMessage(bot.id, command.prompt)
     .catch(() => undefined)
-    .finally(() => {
-      sendSettled = true
-    })
 
   let quietSince: number | undefined
   let lastSignature = ''
@@ -106,10 +102,10 @@ async function executeAccount(
     const fresh = (state.messages[bot.id] ?? []).filter((m) => !baseline.has(m.id))
     const userMessage = fresh.find((m) => m.role === 'user')
     const replies = fresh.filter((m) => m.role === 'bot' && (m.text.trim() || m.media?.length))
-    if (userMessage?.delivery === 'failed' && !replies.length) {
+    if ((userMessage?.delivery === 'failed' || /rate limited/i.test(userMessage?.error ?? '')) && !replies.length) {
       return {
         status: 'error',
-        error: userMessage.error ?? '消息发送失败',
+        error: userMessage?.error ?? '消息发送失败（rate limited）',
         residualPossible: false
       }
     }
@@ -119,7 +115,7 @@ async function executeAccount(
       quietSince = undefined
     }
     const typing = Boolean(state.typing[bot.id])
-    if (replies.length && sendSettled && !typing) {
+    if (replies.length && !typing) {
       quietSince ??= Date.now()
       if (Date.now() - quietSince >= QUIET_SETTLE_MS) {
         const media: DispatchMediaEntry[] = replies.flatMap((m) => mediaEntriesFromParts(m.media))
