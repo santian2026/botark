@@ -282,6 +282,37 @@ describe('collaboration room failure and stall recovery (#128)', () => {
     expect(snapshot.members.find((m) => m.botId === 'admin')?.state).toBe('failed')
   })
 
+  it('skips failed members and lets the rest of the round continue', async () => {
+    const roster = [harkMember('admin', 'Admin'), harkMember('muse', 'Muse'), harkMember('dot', 'Dot')]
+    const calls: string[] = []
+    let adminCalls = 0
+    setupRoom({
+      roster,
+      coordinatorId: 'admin',
+      sendMessage: async (msg, emit) => {
+        calls.push(msg.accountId)
+        if (msg.accountId === 'acc_admin') {
+          adminCalls++
+          if (adminCalls === 2) throw new Error('Admin timed out')
+          emit({ id: 'assign', conversationId: msg.conversationId, accountId: msg.accountId, text: '@Muse @Dot 请回答', createdAt: 1 })
+          return
+        }
+        if (msg.accountId === 'acc_muse') throw new Error('Muse timed out')
+        emit({ id: 'dot-done', conversationId: msg.conversationId, accountId: msg.accountId, text: 'Dot 已完成', createdAt: 3 })
+      }
+    })
+
+    await submitBrief('room-stall', '你们能做什么')
+    // Muse fails and is skipped, Dot still runs, then the coordinator gets
+    // its turn; nobody failed is retried within the round.
+    expect(calls).toEqual(['acc_admin', 'acc_muse', 'acc_dot', 'acc_admin'])
+    const room = useRooms.getState().rooms[0]!
+    expect(room.messages.some((m) => m.author === 'Dot' && m.text === 'Dot 已完成')).toBe(true)
+    expect(room.messages.some((m) => m.notice && m.text === 'Muse 本轮未送达。')).toBe(true)
+    expect(room.messages.some((m) => m.notice && m.text === 'Admin 本轮未送达。')).toBe(true)
+    expect(useRooms.getState().errors['room-stall']).toContain('Admin timed out')
+  })
+
   it('attributes a failure notice to the named member instead of the last queued peer', async () => {
     const roster = [harkMember('muse', 'Muse'), harkMember('dot', 'Dot')]
     setupRoom({

@@ -651,6 +651,14 @@ export { roomFailureNotice }
 
 export const ROOM_PREP_TIMEOUT_MS = 60_000
 export const ROOM_TURN_TIMEOUT_MS = SEND_HARD_TIMEOUT_MS
+/**
+ * Reply-wait budget handed to the member's adapter for one room turn.
+ * A room turn carries the full transcript, so members (Hark in particular)
+ * routinely need minutes; the direct-chat default (Hark 90s) cut them off
+ * mid-answer and failed the whole round. 10 minutes stays inside the
+ * 12-minute room turn hard timeout above.
+ */
+export const ROOM_REPLY_TIMEOUT_MS = 600_000
 export const ROOM_PREDECESSOR_GRACE_MS = 3_000
 
 /** A failed turn, and whether the member's platform had already taken the message. */
@@ -785,7 +793,17 @@ async function memberReply(
     }
   })
   let sessionId = member.sessionId
+  // Streaming snapshots for this turn, keyed by message id. Kept for every
+  // platform (not just Grok) so a member that times out or never sends a
+  // final message still contributes the partial text it already produced
+  // instead of failing the whole round.
   const live = new Map<string, RoomIncomingReply>()
+  const publishLive = () => {
+    const draft = collectRoomReply(live.values(), member, sessionId)
+    useRooms.setState((s) => ({ liveReplies: { ...s.liveReplies, [room.id]: live.size
+      ? { id: postId, author: member.name, authorBotId: member.botId, ...draft, text: stripFinalPrefix(draft.text) }
+      : undefined } }))
+  }
   const unsubscribeLive = member.platform === 'grok' ? getBridge()?.grok?.onEvent?.((event) => {
     if (signal.aborted || event.type !== 'stream' || event.conversationId !== conversationId ||
         event.accountId !== member.accountId || (member.agentId && event.agentId !== member.agentId)) return
@@ -795,13 +813,40 @@ async function memberReply(
     } else if (!live.delete(event.messageId)) {
       return
     }
-    const draft = collectRoomReply(live.values(), member, sessionId)
-    useRooms.setState((s) => ({ liveReplies: { ...s.liveReplies, [room.id]: live.size
-      ? { id: postId, author: member.name, authorBotId: member.botId, ...draft }
-      : undefined } }))
+    publishLive()
+  }) : undefined
+  const unsubscribeDelta = typeof adapter.subscribe === 'function' ? adapter.subscribe((event) => {
+    if (signal.aborted || event.type !== 'message_delta' ||
+        event.conversationId !== conversationId || event.accountId !== member.accountId) return
+    // Deltas are cumulative snapshots; a reconnect can replay a shorter one,
+    // so keep the longest text seen for the message (same rule as the
+    // direct-chat mergeReplyDelta).
+    const previous = live.get(event.messageId)
+    const text = event.text.length > (previous?.text.length ?? 0) ? event.text : previous?.text ?? event.text
+    const media = event.media?.length ? event.media : previous?.media
+    if (!text.trim() && !media?.length) return
+    live.set(event.messageId, { text, media, sessionId: event.sessionId ?? previous?.sessionId })
+    publishLive()
   }) : undefined
   const hermesSessionKey = member.platform === 'hermes'
     ? member.hermesSessionKey || `${room.id}-${member.botId}` : undefined
+  /**
+   * Best reply available without a clean finish: final messages if any
+   * arrived, otherwise the streamed partial text. Undefined when the member
+   * produced nothing at all.
+   */
+  const partialReply = (resolvedSessionId?: string) => {
+    const incoming = [...replies.values()]
+    const final = collectRoomReply(incoming, member, resolvedSessionId ?? sessionId)
+    if (final.text || final.media.length) {
+      const tail = incoming.findLast((message) => message.text.trim())?.text
+      const finalBubble = member.platform === 'grok' && tail && isFinal(tail) && !isFinal(final.text) ? tail : undefined
+      return { ...final, finalBubble, sessionId: resolvedSessionId ?? sessionId, hermesSessionKey }
+    }
+    const draft = collectRoomReply(live.values(), member, resolvedSessionId ?? sessionId)
+    if (!draft.text && !draft.media.length) return undefined
+    return { ...draft, finalBubble: undefined, sessionId: resolvedSessionId ?? sessionId, hermesSessionKey }
+  }
   const cancel = () => {
     // Gemini's adapter aborts this exact room request via the supplied signal.
     if (member.platform === 'gemini') return
@@ -904,7 +949,8 @@ async function memberReply(
           hermesSessionKey,
           text: prompt,
           onAccepted: () => { accepted = true },
-          signal
+          signal,
+          replyTimeoutMs: ROOM_REPLY_TIMEOUT_MS
         })
         .then(
           (res) => {
@@ -920,17 +966,23 @@ async function memberReply(
     }), timeouts.turnMs)
     signal.throwIfAborted()
     const resolvedSessionId = receipt.sessionId || sessionId
-    const incoming = [...replies.values()]
-    const reply = collectRoomReply(incoming, member, resolvedSessionId)
-    if (!reply.text && !reply.media.length) throw new RoomTurnError(NO_REPLY_ERROR, true)
-    // Interpret a final marker from its own bubble while retaining earlier replies.
-    const tail = incoming.findLast((message) => message.text.trim())?.text
-    const finalBubble = member.platform === 'grok' && tail && isFinal(tail) && !isFinal(reply.text) ? tail : undefined
-    return { ...reply, finalBubble, sessionId: resolvedSessionId, hermesSessionKey }
+    // A receipt with no final message (e.g. Hark pollReply timed out and
+    // returned noReply) still counts when streamed partial text arrived.
+    const reply = partialReply(resolvedSessionId)
+    if (!reply) throw new RoomTurnError(NO_REPLY_ERROR, true)
+    return reply
   } catch (error) {
-    if (signal.aborted || error instanceof RoomTurnError) throw error
+    if (signal.aborted) throw error
+    if (error instanceof SendTimeoutError && dispatched) cancel()
+    // Timeout / no-reply / transport failure after dispatch: keep whatever
+    // the member already streamed instead of failing the whole round.
+    // Prep failures (dispatched === false) produced nothing to keep.
+    if (dispatched) {
+      const reply = partialReply()
+      if (reply) return reply
+    }
+    if (error instanceof RoomTurnError) throw error
     if (error instanceof SendTimeoutError) {
-      if (dispatched) cancel()
       throw new RoomTurnError(SEND_TIMEOUT_TEXT, accepted || dispatched)
     }
     // An adapter's 'no-reply' means the platform took the message even when onAccepted never fired.
@@ -939,6 +991,7 @@ async function memberReply(
   } finally {
     unsubscribe()
     unsubscribeLive?.()
+    unsubscribeDelta?.()
     activeAccounts.delete(lockKey)
     signal.removeEventListener('abort', cancel)
   }
@@ -1089,8 +1142,13 @@ export async function submitBrief(
           rooms: s.rooms.map((r) => r.id === id ? { ...r, messages: [...r.messages, notice] } : r),
           liveReplies: { ...s.liveReplies, [id]: undefined }
         }))
-        if (isCoordinator) break
-        if (coordinator && !isQueued(coordinator.botId)) queue.push({ member: coordinator, trigger: notice })
+        // One member failing (coordinator included) must not strand the
+        // members already queued behind it: skip the failed member and let
+        // the rest of the round continue. The failed set keeps anyone from
+        // re-queueing the failed member later in this round.
+        if (coordinator && !isCoordinator && !failed.has(coordinator.botId) && !isQueued(coordinator.botId)) {
+          queue.push({ member: coordinator, trigger: notice })
+        }
         continue
       } finally {
         if (pending && pendingTurns.get(pendingKey) === pending) pendingTurns.delete(pendingKey)
@@ -1174,7 +1232,7 @@ export async function submitBrief(
         }))
         if (!toolFailed) {
           queue.unshift({ member, trigger: result })
-        } else if (coordinator && !isCoordinator) {
+        } else if (coordinator && !isCoordinator && !failed.has(coordinator.botId)) {
           if (!isQueued(coordinator.botId)) queue.push({ member: coordinator, trigger: result })
         } else if (!queue.length && turn + 1 < latest.limit && !toolRecovery.has(member.botId)) {
           toolRecovery.add(member.botId)

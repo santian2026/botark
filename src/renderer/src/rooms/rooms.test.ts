@@ -554,6 +554,78 @@ it('treats an adapter no-reply error as delivered', async () => {
   expect(useRooms.getState().errors.room).toBe('@Muse：已送达，但没有回复（Hark 回复失败）')
 })
 
+it('gives room members a 10-minute reply budget instead of the direct-chat default', async () => {
+  const calls: OutgoingMessage[] = []
+  fixture('manual', async (msg) => { calls.push(msg); return 'done' })
+  await submitBrief('room', '@Muse review')
+  expect(calls).toHaveLength(1)
+  expect(calls[0]?.replyTimeoutMs).toBe(600_000)
+})
+
+it('uses streamed partial text when the member times out without a final message', async () => {
+  fixture('manual', async () => '')
+  let emitDelta!: (event: unknown) => void
+  vi.spyOn(adapterRegistry, 'get').mockReturnValue({ getStatus: () => 'online',
+    onMessage: () => () => {},
+    subscribe: (listener: typeof emitDelta) => { emitDelta = listener; return () => {} },
+    sendMessage: async (m: OutgoingMessage): Promise<SendReceipt> => {
+      m.onAccepted?.()
+      emitDelta({
+        type: 'message_delta', messageId: 'partial-1', conversationId: m.conversationId,
+        accountId: m.accountId, text: '已经查到一半'
+      })
+      emitDelta({
+        type: 'message_delta', messageId: 'partial-1', conversationId: m.conversationId,
+        accountId: m.accountId, text: '已经查到一半，结论是先等 Hark 回完'
+      })
+      // A shorter replayed snapshot must not shrink the kept partial text.
+      emitDelta({
+        type: 'message_delta', messageId: 'partial-1', conversationId: m.conversationId,
+        accountId: m.accountId, text: '已经查到'
+      })
+      return { messageId: 'receipt', acceptedAt: 1, noReply: true }
+    }
+  } as unknown as PlatformAdapter)
+  await submitBrief('room', '@Muse review')
+  const room = useRooms.getState().rooms[0]!
+  expect(room.messages.at(-1)).toMatchObject({ author: 'Muse', text: '已经查到一半，结论是先等 Hark 回完' })
+  expect(room.messages.some((message) => message.notice)).toBe(false)
+  expect(useRooms.getState().errors.room).toBeUndefined()
+})
+
+it('keeps partial text and continues the queue when a member then fails', async () => {
+  fixture('auto', async () => '')
+  let emitDelta!: (event: unknown) => void
+  let emitMessage!: (msg: IncomingMessage) => void
+  const calls: string[] = []
+  vi.spyOn(adapterRegistry, 'get').mockReturnValue({ getStatus: () => 'online',
+    onMessage: (listener: typeof emitMessage) => { emitMessage = listener; return () => {} },
+    subscribe: (listener: typeof emitDelta) => { emitDelta = listener; return () => {} },
+    sendMessage: async (m: OutgoingMessage): Promise<SendReceipt> => {
+      calls.push(m.accountId)
+      m.onAccepted?.()
+      if (m.accountId === 'Muse') {
+        emitDelta({
+          type: 'message_delta', messageId: 'partial-1', conversationId: m.conversationId,
+          accountId: m.accountId, text: 'Muse 的部分结论'
+        })
+        throw new AdapterError('no-reply', 'Hark 回复超时')
+      }
+      emitMessage({
+        id: 'dot-reply', conversationId: m.conversationId, accountId: m.accountId,
+        text: 'Dot 接力完成', createdAt: 1
+      })
+      return { messageId: 'receipt', acceptedAt: 1 }
+    }
+  } as unknown as PlatformAdapter)
+  await submitBrief('room', '@Muse @Dot review')
+  expect(calls).toEqual(['Muse', 'Dot'])
+  const room = useRooms.getState().rooms[0]!
+  expect(room.messages.filter((message) => message.authorBotId).map((message) => message.text))
+    .toEqual(['Muse 的部分结论', 'Dot 接力完成'])
+  expect(room.messages.some((message) => message.notice)).toBe(false)
+})
+
 it('returns a delegated failure to the administrator and records only its accepted final', async () => {
   const calls: OutgoingMessage[] = []
   const id = adminFixture(async (msg) => {

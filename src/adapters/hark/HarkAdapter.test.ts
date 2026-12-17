@@ -14,6 +14,26 @@ it('reads, sends and watches the explicitly selected conversation', async () => 
   expect(rpc.mock.calls.map(([r]) => r.op)).toEqual(['conversationSnapshot', 'sendMessage', 'pollReply'])
   for (const [request] of rpc.mock.calls) expect(request).toMatchObject({ conversationId: 'project' })
   expect(rpc.mock.calls[2]?.[0]).toMatchObject({ afterMessageIds: ['old'] })
+  // Direct chat (no replyTimeoutMs) keeps the 90s default.
+  expect(rpc.mock.calls[2]?.[0]).toMatchObject({ timeoutMs: 90_000 })
+})
+
+it.each([
+  [600_000, 600_000],
+  [undefined, 90_000],
+  [0, 90_000],
+  [Number.NaN, 90_000]
+])('passes replyTimeoutMs %s to pollReply as %s', async (replyTimeoutMs, expected) => {
+  const rpc = vi.fn(async (req: HarkRequest) => ({
+    ok: true, data: req.op === 'conversationSnapshot'
+      ? { conversationId: req.conversationId, messages: [] } : {}
+  }))
+  vi.stubGlobal('window', { electron: { hark: { onEvent: () => () => {}, rpc } } })
+  await new HarkAdapter().sendMessage({
+    accountId: 'account', conversationId: 'room-turn-1', sessionId: 'project', text: 'Hi', replyTimeoutMs
+  })
+  const poll = rpc.mock.calls.find(([req]) => req.op === 'pollReply')?.[0]
+  expect(poll).toMatchObject({ timeoutMs: expected })
 })
 
 it('does not send a stopped turn after the conversation lookup completes', async () => {

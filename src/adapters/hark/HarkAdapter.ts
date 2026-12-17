@@ -310,7 +310,16 @@ export class HarkAdapter implements PlatformAdapter {
         timezone: timeZone,
         afterMessageIds: sent?.responseMessageId ? undefined : afterIds,
         requestId: createId('hark_watch'),
-        timeoutMs: 90_000
+        // Direct chats keep the snappy 90s default; rooms pass replyTimeoutMs
+        // (600s) because a member turn with full room context runs longer.
+        // The value travels unclamped: shared/ipc pollReply -> harkIpc ->
+        // watchHarkConversationSync all forward timeoutMs as given.
+        timeoutMs:
+          typeof message.replyTimeoutMs === 'number' &&
+          Number.isFinite(message.replyTimeoutMs) &&
+          message.replyTimeoutMs > 0
+            ? message.replyTimeoutMs
+            : 90_000
       }, message.signal)) as {
         outcome?: 'completed' | 'timed-out' | 'cancelled' | 'failed'
         error?: string

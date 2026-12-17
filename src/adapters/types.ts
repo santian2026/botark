@@ -85,6 +85,13 @@ export interface OutgoingMessage {
   onAccepted?: () => void
   /** Optional abort signal (e.g. Collaboration Room Stop) to cancel waiting for the turn. */
   signal?: AbortSignal
+  /**
+   * How long the adapter may wait for the reply after the platform accepts
+   * the message. Unset keeps the adapter's own default (Hark: 90s for a
+   * direct chat). Collaboration rooms pass a longer budget because a member
+   * turn carries the whole room context and legitimately runs for minutes.
+   */
+  replyTimeoutMs?: number
 }
 
 export interface SendReceipt {
