@@ -973,6 +973,7 @@ export function parseToolCall(
 }
 
 const IMAGE_EXT_RE = /\.(png|jpe?g|gif|webp|svg|avif|bmp)(?:[?#].*)?$/i
+const MEDIA_EXT_RE = /\.(png|jpe?g|gif|webp|svg|avif|bmp|mp4|m4v|webm|mov|mkv|avi|mp3|m4a|aac|wav|ogg|oga|flac|pdf|zip)(?:[?#].*)?$/i
 
 function isImageHint(path: string, mime?: string, explicitType?: string): boolean {
   if (explicitType && /image|photo|picture|img/i.test(explicitType)) return true
@@ -985,7 +986,7 @@ function normalizeMediaPath(raw: string): string {
   const s = raw.trim()
   if (!s) return ''
   if (/^data:/i.test(s) || /^https?:\/\//i.test(s)) return s
-  const noFileScheme = s.replace(/^file:\/\//i, '')
+  const noFileScheme = s.replace(/^sandbox:\/\//i, '').replace(/^file:\/\//i, '')
   const strippedFs = noFileScheme.replace(/^\/?fs\/raw\//i, '')
   // Keep workspace/... canonical if present inside an absolute VM path (/home/muse/workspace/...)
   const wsIdx = strippedFs.search(/(?:^|\/)workspace\//i)
@@ -1041,8 +1042,8 @@ export function parseMediaParts(payload: Record<string, unknown>): MuseMediaPart
   const inspectObject = (raw: unknown, depth = 0) => {
     if (depth > 4 || !raw) return
     if (typeof raw === 'string') {
-      if (IMAGE_EXT_RE.test(raw) && (/^https?:\/\//i.test(raw) || raw.includes('/'))) {
-        push('image', raw)
+      if (MEDIA_EXT_RE.test(raw) && (/^https?:\/\//i.test(raw) || raw.includes('/'))) {
+        push(isImageHint(raw) ? 'image' : 'file', raw)
       }
       return
     }
@@ -1103,7 +1104,8 @@ export function parseMediaParts(payload: Record<string, unknown>): MuseMediaPart
       typ === 'attachment' ||
       typ === 'artifact' ||
       typ === 'audio' ||
-      typ === 'video'
+      typ === 'video' ||
+      /video|audio|file|attachment|artifact|media_generation|generated_media/.test(typ)
     ) {
       const p = directPath || museString(c['filename'])
       if (p) {
@@ -1114,6 +1116,9 @@ export function parseMediaParts(payload: Record<string, unknown>): MuseMediaPart
     } else if (directPath && (isImageHint(directPath, sourceMime, typ) || museString(c['file_type']) === 'image')) {
       // Untyped attachment/image object carrying an image path/URL (e.g. inside images[] or attachments[])
       push('image', directPath, { imageId, mimeType: sourceMime, name })
+    } else if (directPath && MEDIA_EXT_RE.test(directPath)) {
+      // Untyped attachment carrying a video/audio/file path (e.g. generated mp4)
+      push('file', directPath, { imageId, mimeType: sourceMime, name })
     }
 
     // Parse JSON-encoded tool_result content strings (e.g. {"path":"workspace/out.png"})
@@ -1183,15 +1188,20 @@ export function parseMediaParts(payload: Record<string, unknown>): MuseMediaPart
 
   // Also capture inline Markdown workspace image references (`![alt](workspace/...)` or `![alt](/fs/raw/...)`)
   const textCandidates = [museString(payload['display_text']), museString(payload['text']), transcriptText(payload)]
-  const mdImgRe = /!\[([^\]]*)\]\(([^)]+)\)/g
+  const mdImgRe = /!?\[([^\]]*)\]\(([^)]+)\)/g
   for (const txt of textCandidates) {
-    if (!txt || !txt.includes('![')) continue
+    if (!txt || !txt.includes('](')) continue
     let m: RegExpExecArray | null
     while ((m = mdImgRe.exec(txt)) !== null) {
       const alt = m[1]?.trim() || undefined
       const url = m[2]?.trim() || ''
-      if (url && (/^\/?(?:fs\/raw\/)?workspace\//i.test(url) || /^\/home\/[^/]+\/workspace\//i.test(url))) {
-        push('image', url, { name: alt })
+      if (
+        url &&
+        MEDIA_EXT_RE.test(url) &&
+        (/^(?:sandbox:\/\/)?\/?(?:fs\/raw\/)?workspace\//i.test(url) ||
+          /^\/home\/[^/]+\/workspace\//i.test(url))
+      ) {
+        push(isImageHint(url) ? 'image' : 'file', url, { name: alt })
       }
     }
   }
