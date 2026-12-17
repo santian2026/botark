@@ -12,6 +12,7 @@ import { useBotStore } from '@/store/botStore'
 import type { Bot, BotAccount } from '@/types'
 import { t } from '@/lib/i18n'
 import { createAttachmentDraft, type DraftAttachment } from './attachmentDraft'
+import { VoiceInputButton } from './VoiceInput'
 
 interface ComposerProps {
   bot: Bot
@@ -406,6 +407,16 @@ export function Composer({ bot, account, typing = false, onSend, onCancel, onCon
               placeholder={t('Message {name}', { name: bot.name })}
               aria-label={`Message ${bot.name}`}
               className="block max-h-[200px] min-h-8 flex-1 resize-none bg-transparent px-1 py-[5px] text-[14px] leading-[22px] text-ink outline-none placeholder:text-ink-muted"
+            />
+            <VoiceInputButton
+              onTranscript={(voiceText) => {
+                setText((prev) => (prev ? `${prev}${prev.endsWith(' ') || prev.endsWith('\n') ? '' : ' '}${voiceText}` : voiceText))
+                requestAnimationFrame(() => {
+                  resize()
+                  textareaRef.current?.focus()
+                })
+              }}
+              onAudioFile={(file) => addFiles([file])}
             />
             {typing && onCancel && !hasContent ? (
               <button

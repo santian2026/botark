@@ -7,7 +7,7 @@ import { registerDispatchMcpIpc, stopDispatchConnector } from './mcp/dispatchIpc
 import { registerDirectDispatchIpc, stopDirectDispatch } from './dispatch/dispatchIpc'
 import { join } from 'node:path'
 import { mkdirSync } from 'node:fs'
-import { app, autoUpdater, BrowserWindow, ipcMain, Menu, shell } from 'electron'
+import { app, autoUpdater, BrowserWindow, ipcMain, Menu, session, shell } from 'electron'
 import { SETTINGS_MENU_CHANNEL } from '@shared/settingsMenu'
 import { createSettingsRequestQueue, settingsMenuTemplate } from './settingsMenu'
 import { attachWebViewManager, registerWebViewIpc } from './webViewIpc'
@@ -189,6 +189,21 @@ function createMainWindow(): BrowserWindow {
       // Built-in PDF viewer for previewed PDFs (blob: iframes in NativeDocumentDialog).
       plugins: true
     }
+  })
+
+  // Voice input in the composer needs the microphone. Grant media capture
+  // only to our own renderer (file:// in packaged builds, localhost in dev);
+  // embedded platform sessions keep their own partitions and defaults.
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback, details) => {
+    const url = 'requestingUrl' in details ? details.requestingUrl : ''
+    const ownRenderer = url.startsWith('file://') || /^https?:\/\/(localhost|127\.0\.0\.1)([:/]|$)/.test(url)
+    callback(permission === 'media' && ownRenderer)
+  })
+  session.defaultSession.setPermissionCheckHandler((_wc, permission, requestingOrigin) => {
+    const ownRenderer =
+      requestingOrigin.startsWith('file://') ||
+      /^https?:\/\/(localhost|127\.0\.0\.1)([:/]|$)/.test(requestingOrigin)
+    return permission === 'media' && ownRenderer
   })
 
   settingsRequests.rendererUnavailable()
