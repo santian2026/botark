@@ -1,4 +1,7 @@
-import { existsSync } from 'node:fs'
+import { createWriteStream, existsSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import { Readable } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
 import { join } from 'node:path'
 import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import { autoUpdater, type UpdateInfo } from 'electron-updater'
@@ -214,12 +217,51 @@ function check(manual = false): Promise<void> {
   return attempt.done
 }
 
+async function installPortableUpdate(version: string): Promise<void> {
+  const dir = process.env.PORTABLE_EXECUTABLE_DIR!.trim()
+  const fileName = `BotArk-Portable-${version}-x64.exe`
+  const dest = join(dir, fileName)
+  if (!existsSync(dest)) {
+    const url = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases/download/v${version}/${fileName}`
+    const res = await fetch(url, { redirect: 'follow' })
+    if (!res.ok || !res.body) throw new Error(`download failed: ${res.status}`)
+    const total = Number(res.headers.get('content-length') ?? 0)
+    let transferred = 0
+    const body = Readable.fromWeb(res.body as never)
+    body.on('data', (chunk: Buffer) => {
+      transferred += chunk.length
+      broadcast({
+        type: 'downloading',
+        percent: total ? (transferred / total) * 100 : 0,
+        bytesPerSecond: 0,
+        transferred,
+        total
+      })
+    })
+    await pipeline(body, createWriteStream(dest))
+  }
+  broadcast({ type: 'downloaded', version })
+  // Launch the new portable exe from the same folder (same BotArkData,
+  // logins preserved), then quit this instance.
+  spawn(dest, [], { detached: true, stdio: 'ignore', cwd: dir }).unref()
+  setTimeout(() => app.quit(), 800)
+}
+
 async function installOrOpenRelease(): Promise<void> {
   if ((await canAutoInstall()) && downloaded) {
     autoUpdater.quitAndInstall(false, true)
     return
   }
-  openReleasePage(latestVersionTag ?? lastInfo?.version)
+  const version = (latestVersionTag ?? lastInfo?.version)?.replace(/^v/i, '')
+  if (isPortable() && version) {
+    try {
+      await installPortableUpdate(version)
+      return
+    } catch {
+      // Fall back to opening the portable asset link.
+    }
+  }
+  openReleasePage(version)
 }
 
 export function registerUpdaterIpc(): void {
