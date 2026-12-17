@@ -30,8 +30,15 @@ const SIGNING_ERROR = /ShipIt|code signature|代码不含资源|did not pass val
  * Unsigned/ad-hoc builds fall back to opening the GitHub Release download page;
  * Developer ID signed + notarized builds support native Squirrel auto-install.
  */
+function isPortable(): boolean {
+  return Boolean(process.env.PORTABLE_EXECUTABLE_DIR)
+}
+
 async function canAutoInstall(): Promise<boolean> {
   if (!app.isPackaged) return false
+  // Portable builds must never auto-install the Setup package: it installs
+  // to a different location with empty data and looks like data loss.
+  if (isPortable()) return false
   if (process.platform === 'darwin') {
     return (await inspectMacCodeSignature()).codeSigned
   }
@@ -83,7 +90,14 @@ function broadcast(event: UpdateStatusEvent): void {
 }
 
 function openReleasePage(version?: string): void {
-  void shell.openExternal(releaseUrl(version ?? latestVersionTag ?? lastInfo?.version))
+  const clean = (version ?? latestVersionTag ?? lastInfo?.version)?.replace(/^v/i, '')
+  if (isPortable() && clean) {
+    void shell.openExternal(
+      `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases/download/v${clean}/BotArk-Portable-${clean}-x64.exe`
+    )
+    return
+  }
+  void shell.openExternal(releaseUrl(clean))
 }
 
 async function checkViaGitHubApi(attempt: UpdateCheck): Promise<void> {
