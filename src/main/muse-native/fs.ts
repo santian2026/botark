@@ -31,7 +31,7 @@ export function buildWorkspaceUploadPath(filename: string, counter = 0): string 
 }
 
 export function normalizeMuseFsPath(path: string): string {
-  let s = path.trim()
+  let s = path.trim().replace(/^sandbox:\/\//i, '')
   const wasFsRawUrl = /^https?:\/\/[^/]+\/fs\/raw\//i.test(s) || /^\/?fs\/raw\//i.test(s)
   // Strip full muse.ai/fs/raw/ URL if passed verbatim
   s = s.replace(/^https?:\/\/[^/]+\/fs\/raw\//i, '')
@@ -213,6 +213,20 @@ export async function downloadFsRawFile(gw: MuseNativeGateway, path: string): Pr
   return fetchFsRaw(gw, path, true)
 }
 
+/** Candidate locations for a media path that may be a bare filename. */
+export function museFsPathCandidates(p: string): string[] {
+  const out = [p]
+  if (!p.startsWith('workspace/')) out.push(`workspace/${p}`)
+  if (!p.includes('/')) {
+    for (const dir of [
+      'workspace/proactivity', 'workspace/your_files',
+      'workspace/user/media_library/video', 'workspace/user/media_library/image',
+      'workspace/user/files', 'workspace/media', 'workspace/outputs'
+    ]) out.push(`${dir}/${p}`)
+  }
+  return [...new Set(out)]
+}
+
 async function fetchFsRaw(gw: MuseNativeGateway, path: string, download: boolean): Promise<MuseWorkspaceFile> {
   const p = normalizeFsPath(path)
   const maxBytes = previewLimit(p)
@@ -220,14 +234,22 @@ async function fetchFsRaw(gw: MuseNativeGateway, path: string, download: boolean
     path: filePath, _range: { start: 0, end: maxBytes - 1 }
   }, 120_000, download ? undefined : maxBytes)
   let resolvedPath = p
-  let res: Awaited<ReturnType<typeof fetch>>
-  try {
-    res = await fetch(p)
-  } catch (error) {
-    if (p.startsWith('workspace/') || (error as { status?: number }).status !== 404) throw error
-    resolvedPath = `workspace/${p}`
-    res = await fetch(resolvedPath)
+  let res: Awaited<ReturnType<typeof fetch>> | undefined
+  let lastError: unknown
+  for (const candidate of museFsPathCandidates(p)) {
+    try {
+      res = await fetch(candidate)
+      resolvedPath = candidate
+      break
+    } catch (error) {
+      lastError = error
+      const status = (error as { status?: number }).status
+      // 404/422: path shape wrong (bare filename, missing workspace/…).
+      // Try the next candidate dir instead of surfacing the raw error.
+      if (status !== 404 && status !== 422) throw error
+    }
   }
+  if (!res) throw lastError
   const { body, contentType, status, contentLength } = res
   if (download) {
     checkFullResponse(status, body.length, contentLength, res.truncated)

@@ -71,7 +71,7 @@ export function sessionForAccount(accountId: string): Session {
 
 /** Enforce per-account proxy rules before touching the network. */
 export async function preparedSessionForAccount(accountId: string): Promise<Session> {
-  await applyProxyToPartition(accountId)
+  await applyProxyToPartition(accountId, undefined, { forceDirectWhenUnconfigured: true })
   return sessionForAccount(accountId)
 }
 

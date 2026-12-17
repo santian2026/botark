@@ -214,6 +214,8 @@ export class ProxyConfigUnreadableError extends Error {
 
 /** Unreachable proxy used to block a partition whose real proxy cannot be read. */
 const BLOCKING_PROXY_RULE = "http://127.0.0.1:9"
+/** Sentinel: bypass the OS/system proxy entirely (session mode direct). */
+const DIRECT_PROXY_RULE = "__direct__"
 
 const DECRYPTED_CONFIG_CACHE_LIMIT = 256
 const decryptedConfigCache = new Map<string, { enc: string; config: MuseProxyConfig }>()
@@ -356,7 +358,7 @@ const partitionProxies = new WeakMap<Session, {
   applied?: string | null
 }>()
 
-export async function applyProxyToPartition(accountId: string, cfg?: MuseProxyConfig): Promise<void> {
+export async function applyProxyToPartition(accountId: string, cfg?: MuseProxyConfig, opts?: { forceDirectWhenUnconfigured?: boolean }): Promise<void> {
   const ses = electronSession.fromPartition(partitionForAccount(accountId))
   let state = partitionProxies.get(ses)
   if (!state) {
@@ -369,9 +371,11 @@ export async function applyProxyToPartition(accountId: string, cfg?: MuseProxyCo
       // Setting unchanged rules and closing the session would abort concurrent
       // requests and Hark's live response stream on this same partition.
       if (proxyState.applied === rules) return
-      await ses.setProxy(rules
-        ? { proxyRules: rules, proxyBypassRules: rules === BLOCKING_PROXY_RULE ? "" : "<local>" }
-        : { mode: "system" })
+      await ses.setProxy(rules === DIRECT_PROXY_RULE
+        ? { mode: "direct" }
+        : rules
+          ? { proxyRules: rules, proxyBypassRules: rules === BLOCKING_PROXY_RULE ? "" : "<local>" }
+          : { mode: "system" })
       await closePartitionConnections(ses)
       proxyState.applied = rules
     }
@@ -384,7 +388,7 @@ export async function applyProxyToPartition(accountId: string, cfg?: MuseProxyCo
       await applyRules(BLOCKING_PROXY_RULE)
       throw error
     }
-    await applyRules(rules)
+    await applyRules(rules ?? (opts?.forceDirectWhenUnconfigured ? DIRECT_PROXY_RULE : null))
   })
 }
 

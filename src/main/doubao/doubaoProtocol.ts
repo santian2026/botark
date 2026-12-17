@@ -241,11 +241,12 @@ export function doubaoWebChatUrl(pairs: readonly DoubaoCookiePair[]): string {
   const url = new URL(`${DOUBAO_WEB_ORIGIN}/chat/completion`)
   url.searchParams.set('aid', DOUBAO_WEB_AID)
   url.searchParams.set('samantha_web', '1')
+  url.searchParams.set('doubao_pc_version', '3.41.4')
   url.searchParams.set('msToken', '')
   const deviceId = cookieValue(pairs, 'device_id')
   if (deviceId) url.searchParams.set('device_id', deviceId)
   const webId = cookieValue(pairs, 's_v_web_id') ?? cookieValue(pairs, 'web_id')
-  if (webId) url.searchParams.set('web_id', webId)
+  if (webId) { url.searchParams.set('web_id', webId); url.searchParams.set('tea_uuid', webId) }
   return url.toString()
 }
 

@@ -185,7 +185,9 @@ async function loadDocument(target: NativeDocumentTarget): Promise<DocumentConte
         previewError = error
       }
     }
-    if (muse.rpc) {
+    const isBinary = /\.(mp4|m4v|webm|mov|mkv|avi|mp3|wav|m4a|ogg|flac|zip|png|jpe?g|gif|webp|pdf)$/i.test(cleanPath) ||
+      /^(video|audio|image)\//.test(target.mimeType || '') || target.mimeType === 'application/zip'
+    if (muse.rpc && !isBinary) {
       const raw = await muse.rpc({
         accountId: target.accountId,
         method: 'fs.read',

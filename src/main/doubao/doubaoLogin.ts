@@ -138,7 +138,7 @@ export async function openDoubaoLoginWindow(
 
   // Enforce per-account proxy BEFORE probing or loading doubao.com.
   try {
-    await applyProxyToPartition(accountId)
+    await applyProxyToPartition(accountId, undefined, { forceDirectWhenUnconfigured: true })
   } catch (error) {
     settleLogin(accountId, attempt, null, true)
     throw error
