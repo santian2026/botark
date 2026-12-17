@@ -6,6 +6,7 @@ import { registerWorkspacePortalIpc, stopWorkspacePortals } from './mcp/workspac
 import { registerDispatchMcpIpc, stopDispatchConnector } from './mcp/dispatchIpc'
 import { registerDirectDispatchIpc, stopDirectDispatch } from './dispatch/dispatchIpc'
 import { join } from 'node:path'
+import { mkdirSync } from 'node:fs'
 import { app, autoUpdater, BrowserWindow, ipcMain, Menu, shell } from 'electron'
 import { SETTINGS_MENU_CHANNEL } from '@shared/settingsMenu'
 import { createSettingsRequestQueue, settingsMenuTemplate } from './settingsMenu'
@@ -122,6 +123,16 @@ if (userDataResolution.warning) {
   console.warn(userDataResolution.warning)
 }
 app.setPath('userData', userDataResolution.dir)
+// Keep storage and cache on the same drive as the portable data dir:
+// Chromium cache lives under sessionData, temp files under temp.
+try {
+  app.setPath('sessionData', userDataResolution.dir)
+  const tempDir = join(userDataResolution.dir, 'Temp')
+  mkdirSync(tempDir, { recursive: true })
+  app.setPath('temp', tempDir)
+} catch {
+  // Non-fatal: fall back to OS defaults.
+}
 
 // Two instances share userData and race on every JSON store and on
 // Chromium's profile; hand the second launch over to the first.
