@@ -10,6 +10,8 @@ import type {
   MuseConnectorConnectResult,
   MuseConnectorView,
   MuseEnsureRequest,
+  MuseImportCredentialsRequest,
+  MuseImportCredentialsResult,
   MuseFileEntryView,
   MuseHistoryMessageView,
   MuseInviteSnapshot,
@@ -138,6 +140,8 @@ export interface MuseBridge {
   openLogin(request: MuseEnsureRequest): Promise<MuseSessionStatus>
   /** Close an unfinished login window and wipe the account partition. */
   cancelLogin(accountId: string): Promise<void>
+  /** Paste-import muse.ai cookies (Netscape / header / JSON) into the account partition. */
+  importCredentials(request: MuseImportCredentialsRequest): Promise<MuseImportCredentialsResult>
   /** Batch import: email one-time-code login, code read from the inbox page. */
   autoLogin(request: MuseAutoLoginRequest): Promise<MuseAutoLoginResult>
   /** Show the hidden login window (manual checkpoint). False when none is open. */

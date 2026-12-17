@@ -818,7 +818,7 @@ export function LoginWaiting({
   const [showRaw, setShowRaw] = useState(false)
   const [browserOpened, setBrowserOpened] = useState(false)
   const pasteAfterBrowserLogin =
-    platformId === 'hark' || platformId === 'doubao' || platformId === 'dot' || platformId === 'cue' || platformId === 'antigravity'
+    platformId === 'hark' || platformId === 'doubao' || platformId === 'dot' || platformId === 'cue' || platformId === 'antigravity' || platformId === 'meta-muse'
 
   useEffect(() => actionRef.current?.focus(), [])
 
@@ -945,6 +945,28 @@ export function LoginWaiting({
         return
       }
       await window.electron.cue.cancelLogin?.(accountId).catch(() => undefined)
+      onImported?.()
+    } catch (e) {
+      setErr(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const quickImportMuseRaw = async () => {
+    if (!accountId || !rawInput.trim() || !window.electron?.muse?.importCredentials) return
+    setBusy(true)
+    setErr('')
+    try {
+      const st = await window.electron.muse.importCredentials({
+        accountId,
+        rawInput: rawInput.trim()
+      })
+      if (!st.signedIn) {
+        setErr(desktopCopy("未检测到有效 Muse 会话，请检查 Cookie（需含 hatch_sess）", "No valid Muse session found. Check the cookie (hatch_sess required)."))
+        return
+      }
+      setRawInput('')
       onImported?.()
     } catch (e) {
       setErr(errorMessage(e))
@@ -1153,6 +1175,28 @@ export function LoginWaiting({
             variant="primary"
             disabled={busy || !rawInput.trim()}
             onClick={() => void quickImportCueRaw()}
+          >
+            {busy ? desktopCopy("正在验证会话…", "Verifying session…") : desktopCopy("导入凭据并继续", "Import credentials and continue")}
+          </Button>
+        </div>
+      )}
+
+      {platformId === 'meta-muse' && showRaw && (
+        <div className="flex w-full flex-col gap-1.5 text-left">
+          <textarea
+            value={rawInput}
+            onChange={(e) => setRawInput(e.target.value)}
+            placeholder={desktopCopy("粘贴 Muse Cookie（需含 hatch_sess，可 Netscape 导出 / 整段 Cookie / JSON）…", "Paste Muse cookies (hatch_sess required; Netscape export, cookie header, or JSON)…")}
+            rows={3}
+            spellCheck={false}
+            autoComplete="off"
+            className="w-full rounded-lg border border-line bg-surface p-2 font-mono text-[11.5px] text-ink outline-none"
+          />
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={busy || !rawInput.trim()}
+            onClick={() => void quickImportMuseRaw()}
           >
             {busy ? desktopCopy("正在验证会话…", "Verifying session…") : desktopCopy("导入凭据并继续", "Import credentials and continue")}
           </Button>

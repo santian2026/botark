@@ -60,6 +60,8 @@ export const MUSE_CHANNELS = {
   openLogin: 'bothub:muse:open-login',
   /** Close an unfinished login window and wipe its partition. */
   cancelLogin: 'bothub:muse:cancel-login',
+  /** Paste-import muse.ai cookies into the account partition. */
+  importCredentials: 'bothub:muse:import-credentials',
   /** Batch import: drive email one-time-code login in a hidden login window. */
   autoLogin: 'bothub:muse:auto-login',
   /** Reveal a hidden (auto) login window for a manual checkpoint. */
@@ -106,6 +108,16 @@ export const MUSE_CHANNELS = {
   assignProxyPool: 'bothub:muse:proxy-pool:assign',
   testProxyPool: 'bothub:muse:proxy-pool:test'
 } as const
+
+export interface MuseImportCredentialsRequest {
+  accountId: string
+  rawInput: string
+}
+
+export interface MuseImportCredentialsResult {
+  signedIn: boolean
+  inconclusive?: boolean
+}
 
 export interface MuseEnsureRequest {
   botId: string
@@ -509,7 +521,7 @@ export const UPDATE_CHANNELS = {
 
 export type UpdateStatusEvent =
   | { type: 'checking' }
-  | { type: 'available'; version: string; releaseNotes?: string; manualInstall?: boolean }
+  | { type: 'available'; version: string; releaseNotes?: string; manualInstall?: boolean; portableInstall?: boolean }
   | { type: 'not-available'; version: string }
   | {
       type: 'downloading'

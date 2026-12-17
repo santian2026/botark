@@ -1,4 +1,4 @@
-import { createWriteStream, existsSync } from 'node:fs'
+import { createWriteStream, existsSync, renameSync, rmSync, statSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -117,7 +117,7 @@ async function checkViaGitHubApi(attempt: UpdateCheck): Promise<void> {
     const outcome = interpretLatestRelease(res, data, currentVersion, isNewerVersion)
     if (outcome.type === 'available') {
       latestVersionTag = outcome.version
-      broadcast({ type: 'available', version: outcome.version, releaseNotes: outcome.releaseNotes, manualInstall: true })
+      broadcast({ type: 'available', version: outcome.version, releaseNotes: outcome.releaseNotes, manualInstall: true, portableInstall: isPortable() })
     } else if (attempt.manual) {
       broadcast(outcome.type === 'error' ? { type: 'error', message: outcome.message } : { type: 'not-available', version: currentVersion })
     }
@@ -221,7 +221,13 @@ async function installPortableUpdate(version: string): Promise<void> {
   const dir = process.env.PORTABLE_EXECUTABLE_DIR!.trim()
   const fileName = `BotArk-Portable-${version}-x64.exe`
   const dest = join(dir, fileName)
-  if (!existsSync(dest)) {
+  // A leftover partial file must never be launched as if it were complete:
+  // download to .part, verify the byte count, then rename into place.
+  const usable = existsSync(dest) && statSync(dest).size > 10 * 1024 * 1024
+  if (!usable) {
+    const part = `${dest}.part`
+    rmSync(part, { force: true })
+    rmSync(dest, { force: true })
     const url = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases/download/v${version}/${fileName}`
     const res = await fetch(url, { redirect: 'follow' })
     if (!res.ok || !res.body) throw new Error(`download failed: ${res.status}`)
@@ -238,13 +244,32 @@ async function installPortableUpdate(version: string): Promise<void> {
         total
       })
     })
-    await pipeline(body, createWriteStream(dest))
+    try {
+      await pipeline(body, createWriteStream(part))
+      if (total > 0 && transferred !== total) {
+        throw new Error(`download incomplete: ${transferred}/${total}`)
+      }
+      renameSync(part, dest)
+    } catch (error) {
+      rmSync(part, { force: true })
+      throw error
+    }
   }
   broadcast({ type: 'downloaded', version })
-  // Launch the new portable exe from the same folder (same BotArkData,
-  // logins preserved), then quit this instance.
-  spawn(dest, [], { detached: true, stdio: 'ignore', cwd: dir }).unref()
-  setTimeout(() => app.quit(), 800)
+  // Relaunch after this instance quits: spawning immediately loses the
+  // single-instance lock race and the new version exits silently.
+  // Same folder = same BotArkData, logins preserved.
+  if (process.platform === 'win32') {
+    spawn('cmd.exe', ['/c', `timeout /t 2 /nobreak >nul & start "" "${dest}"`], {
+      detached: true,
+      stdio: 'ignore',
+      cwd: dir,
+      windowsHide: true
+    }).unref()
+  } else {
+    spawn(dest, [], { detached: true, stdio: 'ignore', cwd: dir }).unref()
+  }
+  setTimeout(() => app.quit(), 300)
 }
 
 async function installOrOpenRelease(): Promise<void> {

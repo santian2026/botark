@@ -2,6 +2,7 @@ import { ipcMain, shell, type BrowserWindow, type IpcMainInvokeEvent } from 'ele
 import { MUSE_CHANNELS, type MuseEnsureRequest, type MuseRpcRequest, type WebViewBounds } from '@shared/ipc'
 import { WebContentsViewManager } from '../webContentsViewManager'
 import { MuseSessionManager } from './museSessionManager'
+import { importMuseCookies } from './museCookieImport'
 import {
   assignProxyPoolToAccounts,
   clearProxyPool,
@@ -128,6 +129,16 @@ export function registerMuseIpc(): void {
   ipcMain.handle(MUSE_CHANNELS.cancelLogin, async (event, accountId: unknown) => {
     if (typeof accountId !== 'string') throw new TypeError('Invalid accountId')
     await managerFor(event).cancelLogin(accountId)
+  })
+
+  ipcMain.handle(MUSE_CHANNELS.importCredentials, async (_event, request: unknown) => {
+    if (typeof request !== 'object' || request === null) {
+      throw new TypeError('Invalid muse importCredentials request')
+    }
+    const req = request as Record<string, unknown>
+    const accountId = typeof req['accountId'] === 'string' ? req['accountId'].trim() : ''
+    if (!accountId) throw new TypeError('accountId required')
+    return importMuseCookies(accountId, typeof req['rawInput'] === 'string' ? req['rawInput'] : '')
   })
 
   ipcMain.handle(MUSE_CHANNELS.getQuota, async (event, accountId: unknown) => {

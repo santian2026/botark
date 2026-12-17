@@ -9,7 +9,7 @@ import { t } from '@/lib/i18n'
 
 type BannerState =
   | { kind: 'hidden' }
-  | { kind: 'available'; version: string; manualInstall?: boolean }
+  | { kind: 'available'; version: string; manualInstall?: boolean; portableInstall?: boolean }
   | { kind: 'downloading'; version?: string; percent: number }
   | { kind: 'ready'; version: string }
   | { kind: 'message'; text: string }
@@ -33,7 +33,8 @@ export function UpdateBanner() {
           setState({
             kind: 'available',
             version: event.version,
-            manualInstall: event.manualInstall
+            manualInstall: event.manualInstall,
+            portableInstall: event.portableInstall
           })
           break
         case 'downloading':
@@ -90,12 +91,14 @@ export function UpdateBanner() {
       {view.kind === 'available' && view.manualInstall && (
         <>
           <Download className="size-4 text-accent-600" aria-hidden />
-          <span className="text-ink">{desktopCopy("新版本 ", "New Version ")}{view.version}{desktopCopy(" 已发布，请手动下载安装", " is available. Download and install it manually.")}</span>
+          <span className="text-ink">{view.portableInstall
+              ? desktopCopy("新版本 ", "New Version ") + view.version + desktopCopy("，点下载自动更新，账号数据保留", " — click to update in place; accounts and data are kept.")
+              : desktopCopy("新版本 ", "New Version ") + view.version + desktopCopy(" 已发布，请手动下载安装", " is available. Download and install it manually.")}</span>
           <Button
             size="sm"
             variant="primary"
             onClick={() => void getBridge()?.updates.install()}
-          >{desktopCopy("下载", "Download")}</Button>
+          >{view.portableInstall ? desktopCopy("下载更新", "Update now") : desktopCopy("下载", "Download")}</Button>
           <button
             type="button"
             className="press-icon grid size-7 place-items-center rounded-full text-ink-muted hover:bg-hover hover:text-ink"
@@ -109,19 +112,19 @@ export function UpdateBanner() {
       {view.kind === 'available' && !view.manualInstall && (
         <>
           <Download className="size-4 text-accent-600" aria-hidden />
-          <span className="text-ink">Update {view.version} available — downloading…</span>
+          <span className="text-ink">{desktopCopy("新版本 ", "Update ")}{view.version}{desktopCopy("，正在下载…", " available — downloading…")}</span>
         </>
       )}
       {view.kind === 'downloading' && (
         <>
           <RefreshCw className="size-4 animate-spin text-accent-600" aria-hidden />
-          <span className="text-ink">Downloading update… {Math.round(view.percent)}%</span>
+          <span className="text-ink">{desktopCopy("正在下载更新… ", "Downloading update… ")}{Math.round(view.percent)}%</span>
         </>
       )}
       {view.kind === 'ready' && (
         <>
           <Download className="size-4 text-accent-600" aria-hidden />
-          <span className="text-ink">Version {view.version} ready — restart to update</span>
+          <span className="text-ink">{desktopCopy("新版本 ", "Version ")}{view.version}{desktopCopy(" 已下载，重启完成更新", " ready — restart to update")}</span>
           <Button
             size="sm"
             variant="primary"

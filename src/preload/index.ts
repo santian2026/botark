@@ -82,6 +82,7 @@ const bridge: BotHubBridge = {
     signOut: (accountId) => ipcRenderer.invoke(MUSE_CHANNELS.signOut, accountId),
     openLogin: (request) => ipcRenderer.invoke(MUSE_CHANNELS.openLogin, request),
     cancelLogin: (accountId) => ipcRenderer.invoke(MUSE_CHANNELS.cancelLogin, accountId),
+    importCredentials: (request) => ipcRenderer.invoke(MUSE_CHANNELS.importCredentials, request),
     autoLogin: (request) => ipcRenderer.invoke(MUSE_CHANNELS.autoLogin, request),
     showLogin: (accountId) => ipcRenderer.invoke(MUSE_CHANNELS.showLogin, accountId),
     getQuota: (accountId) => ipcRenderer.invoke(MUSE_CHANNELS.getQuota, accountId),
